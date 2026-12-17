@@ -1,6 +1,7 @@
+import os
+
 import serial
 import yaml
-from pkg_resources import resource_filename
 from serial.serialutil import SerialException
 
 from . import logger
@@ -22,6 +23,25 @@ from .itla_errors import (
     VSEError,
 )
 from .utils import compute_checksum
+
+REGISTER_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "registers")
+
+
+def resolve_register_file(register_file):
+    """Return the path of a register yaml file.
+
+    Paths to existing files (absolute, or relative to the current working
+    directory) are used as given. Bare names such as ``"registers_itla.yaml"``
+    are looked up in the register files that ship with pytla.
+    """
+    if os.path.isfile(register_file):
+        return register_file
+    bundled = os.path.join(REGISTER_DIR, register_file)
+    if os.path.isfile(bundled):
+        return bundled
+    raise FileNotFoundError(
+        f"Register file {register_file!r} not found as a path or in {REGISTER_DIR}"
+    )
 
 
 class ITLABase:
@@ -106,16 +126,18 @@ class ITLABase:
             reg_fun.__name__ = fnname
             return reg_fun
 
+        # The generated methods are attached to the class of this object (not
+        # to ITLABase) so that e.g. Pure Photonics registers do not leak onto
+        # plain ITLA13 objects and 1.3-only registers do not leak onto ITLA12.
         for register_file in register_files:
-            register_file = resource_filename("itla", "registers/" + register_file)
-            with open(register_file, "r") as register_yaml:
+            with open(resolve_register_file(register_file), "r") as register_yaml:
                 register_spec = yaml.safe_load(register_yaml)
 
-                for register_name in register_spec:
-                    register_data = register_spec[register_name]
-                    setattr(
-                        ITLABase, "_" + register_data["fnname"], mkfn(**register_data)
-                    )
+            for register_name in register_spec:
+                register_data = register_spec[register_name]
+                setattr(
+                    type(self), "_" + register_data["fnname"], mkfn(**register_data)
+                )
 
     def __enter__(self):
         """TODO describe function
