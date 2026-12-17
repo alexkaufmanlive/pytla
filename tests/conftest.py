@@ -1,11 +1,10 @@
 import pytest
+from fake_laser import FakeSerial
 
 import itla
 import itla.itla
 from itla.itla12 import ITLA12
 from itla.itla13 import ITLA13
-
-from fake_laser import FakeSerial
 
 
 @pytest.fixture(autouse=True)

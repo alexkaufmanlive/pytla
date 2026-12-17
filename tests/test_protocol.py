@@ -1,12 +1,13 @@
 """Packet framing, checksums and response status handling in ITLABase."""
 
 import pytest
+from fake_laser import STATUS_CP, STATUS_XE, make_packet
 
 from itla.itla_errors import (
-    CommunicationError,
     CIEError,
     CIIError,
     CIPError,
+    CommunicationError,
     CPException,
     EREError,
     EROError,
@@ -20,8 +21,6 @@ from itla.itla_errors import (
     VSEError,
 )
 from itla.utils import compute_checksum
-
-from fake_laser import STATUS_CP, STATUS_XE, make_packet
 
 
 class TestChecksum:
@@ -170,3 +169,16 @@ def test_nop_without_error(any_laser):
 def test_nop_errors_are_all_nop_exceptions():
     for _, error in NOP_ERRORS:
         assert issubclass(error, NOPException)
+
+
+def test_each_error_is_a_new_exception(any_laser):
+    laser, fake = any_laser
+    errors = []
+    for _ in range(2):
+        fake.registers[0x00] = 0x03
+        try:
+            laser.nop()
+        except RVEError as error:
+            errors.append(error)
+    assert errors[0] is not errors[1]
+    assert str(errors[1]) == "RVE: Register Value range Error."

@@ -242,6 +242,24 @@ class TestDither:
         assert fake.registers[DITHERE] == 0x10
 
 
+    def test_rate_amplitude_frequency(self, any_laser):
+        laser, _ = any_laser
+        laser.set_dither_rate(10)
+        laser.set_dither_amplitude(15)
+        laser.set_dither_frequency(20)
+        assert laser.get_dither_rate() == 10
+        assert laser.get_dither_amplitude() == 15
+        assert laser.get_dither_frequency() == 20
+
+
+def test_out_of_range_frequency_logs_requested_value(any_laser, caplog):
+    laser, fake = any_laser
+    fake.errors[FCF1] = 0x03  # RVE
+    with pytest.raises(RVEError):
+        laser.set_fcf(250.123)
+    assert "250.123000 THz is out of bounds" in caplog.text
+
+
 @pytest.mark.parametrize(
     "getter, setter, register",
     [
@@ -267,20 +285,3 @@ def test_upgrade_firmware_not_implemented(any_laser):
     laser, _ = any_laser
     with pytest.raises(NotImplementedError):
         laser.upgrade_firmware("fw.bin")
-
-    def test_rate_amplitude_frequency(self, any_laser):
-        laser, fake = any_laser
-        laser.set_dither_rate(10)
-        laser.set_dither_amplitude(15)
-        laser.set_dither_frequency(20)
-        assert laser.get_dither_rate() == 10
-        assert laser.get_dither_amplitude() == 15
-        assert laser.get_dither_frequency() == 20
-
-
-def test_out_of_range_frequency_logs_requested_value(any_laser, caplog):
-    laser, fake = any_laser
-    fake.errors[FCF1] = 0x03  # RVE
-    with pytest.raises(RVEError):
-        laser.set_fcf(250.123)
-    assert "250.123000 THz is out of bounds" in caplog.text

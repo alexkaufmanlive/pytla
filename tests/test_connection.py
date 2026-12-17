@@ -5,7 +5,7 @@ import gc
 import pytest
 
 import itla
-from itla.itla_errors import CPException
+from itla.itla_errors import ExecutionError
 from itla.itla_status import Resena
 
 RESENA = 0x32
@@ -34,10 +34,18 @@ def test_disconnect_twice(any_laser):
 
 def test_port_closed_even_if_disable_fails(any_laser):
     laser, fake = any_laser
+    fake.errors[RESENA] = 0x08  # EXF
+    with pytest.raises(ExecutionError):
+        laser.disconnect()
+    assert not fake.is_open
+
+
+def test_pending_disable_on_disconnect_is_not_an_error(any_laser):
+    laser, fake = any_laser
     fake.pending[RESENA] = 1
     fake.pending_via_status = True
-    with pytest.raises(CPException):
-        laser.disconnect()
+    laser.disconnect()
+    assert fake.registers[RESENA] == 0
     assert not fake.is_open
 
 

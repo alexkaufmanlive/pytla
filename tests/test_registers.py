@@ -7,7 +7,7 @@ import itla
 from itla.itla import REGISTER_DIR, resolve_register_file
 from itla.itla12 import ITLA12
 from itla.itla13 import ITLA13
-from itla.itla_errors import RNIError
+from itla.itla_errors import ExecutionError, RNIError
 
 
 @pytest.mark.parametrize(
@@ -108,9 +108,7 @@ def test_register_dir_is_inside_package():
 def test_unimplemented_register_reports_rni(laser13):
     laser, fake = laser13
     fake.errors[0x5A] = 0x01
-    with pytest.raises(Exception):
+    with pytest.raises(ExecutionError):
         laser._ditherr(10)
-    fake.errors.clear()
-    fake.registers[0x00] = 0x01
     with pytest.raises(RNIError):
         laser.nop()

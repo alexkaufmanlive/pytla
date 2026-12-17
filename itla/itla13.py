@@ -1,7 +1,7 @@
 from time import monotonic, sleep
 
 from . import logger
-from .itla import ITLABase
+from .itla import ITLABase, _fresh
 from .itla_errors import (
     CIEError,
     CPException,
@@ -98,7 +98,7 @@ class ITLA13(ITLABase):
 
         error_field = value & 0x000F
         if bool(error_field):
-            raise self._nop_errors[error_field]
+            raise _fresh(self._nop_errors[error_field])
 
         return value
 

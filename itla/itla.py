@@ -25,6 +25,17 @@ from .itla_errors import (
 )
 from .utils import compute_checksum
 
+
+def _fresh(error):
+    """Return a new exception of the same type and message as ``error``.
+
+    The error tables hold template instances. Raising those directly would
+    reuse one object for every failure, so each raise would carry the
+    traceback and context of all earlier ones.
+    """
+    return type(error)(*error.args)
+
+
 REGISTER_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "registers")
 
 
@@ -195,7 +206,8 @@ class ITLABase:
 
         By default the laser output is disabled before the port is closed.
         The port is closed even if disabling the laser raises an error
-        (the error is then re-raised).
+        (the error is then re-raised). A "command pending" answer to the
+        disable command is not treated as an error.
 
         :param leave_on: if True, leave the laser output in its current state.
         :returns: None
@@ -206,6 +218,9 @@ class ITLABase:
         try:
             if not leave_on:
                 self.disable()
+        except CPException:
+            # The disable command was accepted and is still in progress.
+            pass
         finally:
             self._device.close()
 
@@ -284,17 +299,12 @@ class ITLABase:
         status = int(f"{response[0]:08b}"[-2:], 2)
         logger.debug(f"status: {status}")
 
-        try:
-            raise self._response_status[status]
+        if status == 0x02:
+            # AEA: the data is read through the extended address register.
+            return self.read_aea()
 
-        except TypeError:
-            # a type error occurs if we try to raise "OK"
-            # in this situation we should just pass.
-            pass
-
-        except AEAException:
-            response = self.read_aea()
-            return response
+        if status != 0x00:
+            raise _fresh(self._response_status[status])
 
         if register != response[1]:
             raise CommunicationError(
