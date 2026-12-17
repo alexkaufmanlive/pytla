@@ -740,17 +740,13 @@ class ITLA12(ITLABase):
 
         :returns: The minimum grid supported by the module in GHz
         """
-        try:
-            freq_lgrid = int.from_bytes(self._lgrid(), "big", signed=False)
-
-        except ExecutionError:
-            self.nop()
+        freq_lgrid = int.from_bytes(self._lgrid(), "big", signed=False)
 
         return freq_lgrid * 1e-1
 
     def set_grid(self, grid_freq):
         """Set the grid spacing in GHz.
-        MHz resolution.
+        0.1 GHz resolution (the value is rounded to the nearest 0.1 GHz).
 
         See 9.6.5 Grid Spacing (Grid 0x34) [RW]
 
@@ -758,10 +754,8 @@ class ITLA12(ITLABase):
         :returns:
 
         """
-        grid_freq = str(round(grid_freq * 1000))
-        data = int(grid_freq[0:4])
-
-        self._grid(data)
+        # The Grid register holds the spacing in units of 0.1 GHz.
+        self._grid(round(grid_freq * 10))
 
     def get_grid(self):
         """get the grid spacing in GHz

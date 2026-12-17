@@ -569,12 +569,8 @@ class ITLA13(ITLABase):
         :returns: The minimum grid supported by the module in GHz
 
         """
-        try:
-            freq_lgrid = int.from_bytes(self._lgrid(), "big", signed=False)
-            freq_lgrid2 = int.from_bytes(self._lgrid2(), "big", signed=False)
-
-        except ExecutionError:
-            self.nop()
+        freq_lgrid = int.from_bytes(self._lgrid(), "big", signed=False)
+        freq_lgrid2 = int.from_bytes(self._lgrid2(), "big", signed=False)
 
         return freq_lgrid * 1e-1 + freq_lgrid2 * 1e-3
 
@@ -587,9 +583,11 @@ class ITLA13(ITLABase):
         :returns:
 
         """
-        grid_freq = str(round(grid_freq * 1000))
-        data = int(grid_freq[0:4])
-        data_2 = int(grid_freq[4:])
+        # Grid holds the spacing in units of 0.1 GHz and Grid2 the remaining
+        # MHz. Both are signed; keep both parts the same sign.
+        grid_mhz = round(grid_freq * 1000)
+        data = int(grid_mhz / 100)
+        data_2 = grid_mhz - data * 100
 
         self._grid(data)
         self._grid2(data_2)

@@ -55,6 +55,8 @@ class FakeSerial:
         self.aea = {}
         #: register -> NOP error code to report via XE when the register is written
         self.errors = {}
+        #: register -> NOP error code to report via XE when the register is read
+        self.read_errors = {}
         #: register -> number of NOP polls that report the operation pending
         self.pending = {}
         #: if True, pending NOP polls use the CP status instead of NOP flag bits
@@ -96,8 +98,9 @@ class FakeSerial:
         return make_packet(status, register, data)
 
     def _handle(self, write, register, data):
-        if write and register in self.errors:
-            self.registers[NOP] = self.errors[register]
+        errors = self.errors if write else self.read_errors
+        if register in errors:
+            self.registers[NOP] = errors[register]
             return self._respond(register, 0, STATUS_XE)
 
         if register == NOP:

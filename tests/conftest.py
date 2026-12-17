@@ -31,6 +31,7 @@ def _connected(laser, fake_serial):
     # disable() in disconnect() sees a clean device.
     fake.raw_responses.clear()
     fake.errors.clear()
+    fake.read_errors.clear()
     fake.pending.clear()
     fake.read(fake.in_waiting)
     if fake.is_open:
