@@ -1,4 +1,4 @@
-from time import sleep
+from time import monotonic, sleep
 
 from . import logger
 from .itla import ITLABase
@@ -85,6 +85,8 @@ class ITLA13(ITLABase):
 
         :param data: Data to write
 
+        :returns: the 16 bit NOP register value. Bits 15:8 are the pending
+            operation flags (see `wait`).
         """
         # pretty sure the data does nothing
         if data is not None:
@@ -92,9 +94,13 @@ class ITLA13(ITLABase):
         else:
             response = self._nop()
 
-        error_field = int(response.hex()[-1], 16)
+        value = int.from_bytes(response, "big")
+
+        error_field = value & 0x000F
         if bool(error_field):
             raise self._nop_errors[error_field]
+
+        return value
 
     def enable(self):
         """Enables laser optical output.
@@ -261,16 +267,34 @@ class ITLA13(ITLABase):
 
         return aea_response
 
-    def wait(self):
-        """Wait until operation is complete. It check if the operation is completed every self.sleep_time seconds."""
+    def wait(self, timeout=None):
+        """Wait until pending operations are complete.
+
+        Polls NOP every ``self.sleep_time`` seconds while the module either
+        answers with the command pending (CP) status or reports pending
+        operation flags (NOP bits 15:8), as described in
+        9.4.1 NOP/Status (0x00) of the MSA.
+
+        :param timeout: give up after this many seconds and raise
+            TimeoutError. None (the default) waits indefinitely.
+        """
+        start = monotonic()
         while True:
             try:
-                self.nop()
+                pending = self.nop() >> 8
             except CPException:
-                if self.sleep_time is not None:
-                    sleep(self.sleep_time)
-            else:
+                pending = True
+
+            if not pending:
                 break
+
+            if timeout is not None and monotonic() - start > timeout:
+                raise TimeoutError(
+                    f"laser operation still pending after {timeout} s"
+                )
+
+            if self.sleep_time is not None:
+                sleep(self.sleep_time)
 
     def wait_until_enabled(self):
         while self.is_disabled():
