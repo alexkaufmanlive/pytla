@@ -1,9 +1,11 @@
 # pytla
 
+[![tests](https://github.com/alexrkaufman/pytla/actions/workflows/tests.yml/badge.svg)](https://github.com/alexrkaufman/pytla/actions/workflows/tests.yml)
+
 *pytla* the Python (Integrable) Tunable Laser Assembly library!
 
 This is meant to be an open source and relatively user friendly way to interact
-with Integrable Tubable Laser Assembly lasers.
+with Integrable Tunable Laser Assembly lasers.
 The pytla package provides a base class `ITLA` that can be extended for specific
 manufacturer requirements with another yaml register file to specify the new registers.
 
@@ -20,26 +22,29 @@ manufacturer requirements with another yaml register file to specify the new reg
 
 ## Status
 
-This is very much a work in progress. Use at your own risk. I would call this
-pre-alpha but most functionality exists and we use it at SpectrumLab.
+pytla is in active use at SpectrumLab to control ITLA lasers. The API may
+still change before 1.0, and features are added as hardware becomes
+available to test them. Bug reports and feature requests are welcome in the
+[issue tracker](https://github.com/alexrkaufman/pytla/issues).
+
+The protocol layer and the high-level API are covered by an automated test
+suite that runs against a simulated laser, so no hardware is needed to run
+it (see [Development](#development)). Behaviour that depends on a specific
+module's timing still needs checking on real hardware.
 
 Hidden functions for each register (names the same as each register but in lowercase)
 are available. Some registers still don't have user friendly functions defined
 for them.
-
-It would be nice if we could include documentation for the
-hidden register functions for each class in the pytla docs.
 
 ## Examples
 
 ### default use (with MSA-01.3 lasers)
 
 ```python3
-# import, initialize, and connect to laser
 import itla
-import time
-from itla.itla_errors import CPExcpetion
+from itla.itla_errors import CPException
 
+# initialize and connect to the laser
 laser = itla.ITLA('/dev/ttyUSB0', 9600)
 laser.connect()
 
@@ -49,15 +54,27 @@ laser.set_frequency(193.560)
 # Set the power to 10 dBm
 laser.set_power(10)
 
-# enable the laser
-# enabling takes some time so a CPExcpetion will be thrown
-# It is necessary to catch this explicitly so the user
-# doesnt continue on without explicitly handling this time delay
-# (at least until we implement checking the pending bit in nop)
+# Enabling takes some time, so the laser answers with "command pending"
+# and a CPException is raised. Wait for the pending operation to finish
+# before continuing.
 try:
     laser.enable()
 except CPException:
-    time.sleep(30)
+    laser.wait()
+
+print(laser.get_frequency(), laser.get_power_output())
+
+# disconnect() disables the laser output unless leave_on=True
+laser.disconnect()
+```
+
+You can also use the laser as a context manager. The output is disabled and
+the port closed when the block ends:
+
+```python3
+with itla.ITLA('/dev/ttyUSB0', 9600) as laser:
+    laser.set_frequency(193.560)
+    ...
 ```
 
 More info about features available currently can be found in [pytla docs](https://alexrkaufman.github.io/pytla).
@@ -68,30 +85,11 @@ You can also select the 1.2 spec if your laser does not yet support 1.3.
 This is as simple as setting `version` in initialization of your `ITLA` object.
 
 ```python3
-# import, initialize, and connect to laser
 import itla
-import time
-from itla.itla_errors import CPExcpetion
 
 laser = itla.ITLA('/dev/ttyUSB0', 9600, version='1.2')
 laser.connect()
-
-# Set the frequency to 193.560 THz
 laser.set_frequency(193.560)
-
-# Set the power to 10 dBm
-laser.set_power(10)
-
-# enable the laser
-# enable the laser
-# enabling takes some time so a CPExcpetion will be thrown
-# It is necessary to catch this explicitly so the user
-# doesnt continue on without explicitly handling this time delay
-# (at least until we implement checking the pending bit in nop)
-try:
-    laser.enable()
-except CPException:
-    time.sleep(30)
 ```
 
 #### Currently supported options under version
@@ -106,32 +104,21 @@ easy it can be for manufacturers to extend this library to control their own
 ITLA based lasers.
 
 ```python3
-# import, initialize, and connect to laser
 import itla
-import time
-from itla.itla_errors import CPExcpetion
+from itla.itla_errors import CPException
 
 pplaser = itla.PPLaser('/dev/ttyUSB0')
 pplaser.connect()
 
-# Set the frequency to 193.560 THz
-laser.set_frequency(193.560)
+pplaser.set_frequency(193.560)
+pplaser.set_power(10)
 
-# Set the power to 10 dBm
-laser.set_power(10)
-
-# enable the laser
-# enable the laser
-# enabling takes some time so a CPExcpetion will be thrown
-# It is necessary to catch this explicitly so the user
-# doesnt continue on without explicitly handling this time delay
-# (at least until we implement checking the pending bit in nop)
 try:
-    laser.enable()
+    pplaser.enable()
 except CPException:
-    time.sleep(30)
+    pplaser.wait()
 
-laser.whispermode()
+pplaser.whispermode()
 ```
 
 
@@ -153,10 +140,9 @@ laser please create a yaml file as specified below and submit it for inclusion.
 Please also provide any details for the order of operations required to enable
 or activate your features.
 
-This library was designed to be simple to extend for implementing manufacturer
-specific registers and functions. The first step is to create a yaml file
-containing all of the additional registers your laser will utilize. Each entry
-should have the following format.
+**See [EXTENDING.md](EXTENDING.md) for a step-by-step guide**, using the Pure
+Photonics class as a worked example. In short, describe each additional
+register in a yaml file:
 
 ```yaml
 REGISTERNAME:
@@ -171,40 +157,42 @@ REGISTERNAME:
   signed: [true/false]
 ```
 
-You can name your register whatever you'd like and name the function for
-accessing it to whatever you'd like as long as it is acceptable for python.
-Generally a best practice is to make the register function name all lowercase
-and change dashes to underscores. The register value must be numeric. It can be
-base 10 but best practice is hex values.
+and pass it to a subclass of `ITLA13` (or `ITLA12`):
 
-Assuming you have installed the pytla package and your yaml register
-file is in the same folder as the file with the `MyLaser` class you can create a
-class with hidden functions for your registers implemented in addition to
-the basic ITLA1.3 registers and wrapper functions.
+```python3
+import os
+
+from itla.itla13 import ITLA13
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+class MyLaser(ITLA13):
+
+    def __init__(self, port, baudrate=9600):
+        register_files = [os.path.join(HERE, 'myregisters.yaml')]
+        super().__init__(port, baudrate, register_files=register_files)
+
+    def myfunction(self):
+        """Read REGISTERNAME and return it as an integer."""
+        response = self._registername()
+        return int.from_bytes(response, 'big')
+```
 
 Realistically, unless you are OIF and you are defining a 1.4 or 2.0 spec,
 you should not need to write a class that depends directly on `ITLABase`.
 Instead, you are likely adding functionality to the 1.3 (or older) standard.
 
+## Development
 
-```python3
-from itla.itla13 import ITLA13
-
-class MyLaser(ITLA13):
-
-    def __init__(self, port, baudrate=9600):
-        register_files = ['myregisters.yaml']
-        super().__init__(port, baudrate=baudrate, register_files=register_files)
-
-    def myfunction(self, data=None):
-    ''' this function reads from REGISTERNAME and returns whatever bytes it
-    sends back. this is the simplest version of reading a register you could do.
-    it is usually better to do something with the response to convert
-    the byte to an easier type to work with.'''
-
-    response = self._registername()
-    return response
+```bash
+pip install -e ".[dev]"
+pytest
 ```
+
+The tests use `tests/fake_laser.py`, a simulated serial device that speaks the
+ITLA packet protocol, so they run without a laser. They run automatically on
+every push and pull request (Linux, Windows and macOS).
 
 ## Acknowlegements
 
