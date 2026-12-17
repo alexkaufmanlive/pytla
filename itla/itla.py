@@ -90,13 +90,17 @@ class ITLABase:
     }
 
     def __init__(self, serial_port, baudrate, timeout=0.5, register_files=None):
-        """TODO describe function
+        """Set up the laser object and generate its register methods.
 
-        :param serial_port:
-        :param baudrate:
-        :param timeout:
-        :returns:
+        No connection is made until `connect` is called (or the object is
+        used in a ``with`` block).
 
+        :param serial_port: serial port name, e.g. ``'/dev/ttyUSB0'`` or ``'COM3'``.
+        :param baudrate: serial baud rate, typically 9600.
+        :param timeout: read timeout in seconds for each response.
+        :param register_files: register yaml files to load. Each entry is a
+            path to a yaml file or the name of one of the files bundled in
+            ``itla/registers``. See EXTENDING.md for the format.
         """
         self._port = serial_port
         self._baudrate = baudrate
@@ -140,32 +144,35 @@ class ITLABase:
                 )
 
     def __enter__(self):
-        """TODO describe function
+        """Connect to the laser when entering a ``with`` block.
 
-        :returns:
+        ``with ITLA(port, baudrate) as laser:`` connects on entry and
+        disconnects (disabling the laser output) on exit.
 
+        :returns: this laser object.
         """
         self.connect()
+        return self
 
     def __exit__(self, exc_type, exc_value, traceback):
-        """TODO describe function
+        """Disconnect from the laser when leaving a ``with`` block.
 
-        :param exc_type:
-        :param exc_value:
-        :param traceback:
-        :returns:
-
+        The laser output is disabled first; see `disconnect`.
+        Exceptions raised inside the block are not suppressed.
         """
         self.disconnect()
 
     def __del__(self):
-        """TODO describe function
+        """Disconnect (and disable the laser) when the object is garbage
+        collected, if it is still connected.
 
-        :returns:
-
+        Errors are ignored here because the interpreter may be shutting down.
         """
-        if self._device is not None:
-            self.disconnect()
+        try:
+            if self._device is not None and self._device.is_open:
+                self.disconnect()
+        except Exception:
+            pass
 
     def connect(self):
         """Establishes a serial connection with the port provided
@@ -183,27 +190,23 @@ class ITLABase:
             raise SerialException("Connection to " + self._port + " unsuccessful.")
 
     def disconnect(self, leave_on=False):
-        """Ends the serial connection to the laser
+        """Ends the serial connection to the laser.
 
-        :param leave_on:
-        :returns:
+        By default the laser output is disabled before the port is closed.
+        The port is closed even if disabling the laser raises an error
+        (the error is then re-raised).
 
+        :param leave_on: if True, leave the laser output in its current state.
+        :returns: None
         """
-        if not self._device.is_open:
+        if self._device is None or not self._device.is_open:
             return
 
-        if not leave_on:
-            self.disable()
-
         try:
+            if not leave_on:
+                self.disable()
+        finally:
             self._device.close()
-        except AttributeError:
-            # When does this error occur?
-            # There are a few ways disconnect can be called.
-            # 1) It can be called purposefully.
-            # 2) It can be called by ending a `with` (ie __exit__)
-            # 3) It can be called by exiting a repl or a script ending (ie. __del__).
-            pass
 
     def send_command(self, register, data=None, signed=False):
         """Sends commands to a device.
