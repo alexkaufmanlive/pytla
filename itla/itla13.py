@@ -376,9 +376,8 @@ class ITLA13(ITLABase):
 
         """
         # convert frequency to MHz
-        freq = round(freq * 1e6)
-
-        freq_str = str(freq)
+        freq_thz = freq
+        freq_str = str(round(freq * 1e6))
         fcf1 = int(freq_str[0:3])
         fcf2 = int(freq_str[3:7])
         fcf3 = int(freq_str[7:])
@@ -394,9 +393,9 @@ class ITLA13(ITLABase):
                 self.nop()
             except RVEError as error:
                 logger.error(
-                    "%.2f THz is out of bounds for this laser. "
+                    "%.6f THz is out of bounds for this laser. "
                     "The frequency must be within the range %.2f - %.2f THz.",
-                    fcf1,
+                    freq_thz,
                     self.get_frequency_min(),
                     self.get_frequency_max(),
                 )

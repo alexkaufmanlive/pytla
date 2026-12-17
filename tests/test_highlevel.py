@@ -243,3 +243,11 @@ class TestDither:
         assert laser.get_dither_rate() == 10
         assert laser.get_dither_amplitude() == 15
         assert laser.get_dither_frequency() == 20
+
+
+def test_out_of_range_frequency_logs_requested_value(any_laser, caplog):
+    laser, fake = any_laser
+    fake.errors[FCF1] = 0x03  # RVE
+    with pytest.raises(RVEError):
+        laser.set_fcf(250.123)
+    assert "250.123000 THz is out of bounds" in caplog.text
