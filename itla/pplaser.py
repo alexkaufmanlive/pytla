@@ -24,7 +24,7 @@ class PPLaser(ITLA12):
     * `get_frequency` is *not* overridden because these registers can still be read without issue
     """
 
-    def __init__(self, serial_port, baudrate=9600, sleep_time=0.1):
+    def __init__(self, serial_port, baudrate=9600, sleep_time=0.1, timeout=0.5):
         """sets up the additional frequency max and min variables which will be set upon
         connecting to the laser. We have found that Pure Photonics lasers do not
         return the RVEError when setting the frequency out of spec.
@@ -35,9 +35,15 @@ class PPLaser(ITLA12):
 
         self._frequency_max = None
         self._frequency_min = None
+        #: seconds between polls while a clean jump calibration runs
+        self.calibration_poll_time = 1
 
         super().__init__(
-            serial_port, baudrate, register_files=register_files, sleep_time=sleep_time
+            serial_port,
+            baudrate,
+            timeout=timeout,
+            register_files=register_files,
+            sleep_time=sleep_time,
         )
 
     def connect(self):
@@ -74,7 +80,8 @@ class PPLaser(ITLA12):
         return response
 
     def set_mode(self, mode):
-        self._mode(mode)
+        """Set the low-noise mode. See `Mode` (normal, nodither, whisper)."""
+        self._mode(Mode(mode))
 
     def normalmode(self):
         """set mode to standard dither mode"""
@@ -147,7 +154,7 @@ class PPLaser(ITLA12):
                 "is outside of the bounds for this laser",
             )
 
-        # sets the clean sweep amplitude rounded to the nearest MHz.
+        # sets the clean sweep amplitude (CSRANGE, in GHz) rounded to the nearest GHz.
         cs_ampl = round(abs(freq_high - freq_low) * 1e3)
         if cs_ampl > 50:
             raise Exception(
@@ -177,10 +184,17 @@ class PPLaser(ITLA12):
         self._csrate(rate_MHz)
 
     def get_cleansweep_offset(self):
-        raise Warning("This is not implemented yet.")
+        """Return the current clean sweep offset in GHz.
+
+        CSOFFSET (0xE6) reads in units of 0.1 GHz with an offset of 200 GHz:
+        offset = (readout - 2000) * 0.1 GHz.
+        """
+        response = self._csoffset()
+        return (int.from_bytes(response, "big") - 2000) * 0.1
 
     def set_cleansweep_offset(self, offset):
-        raise Warning("This is not implemented yet.")
+        """Not supported: CSOFFSET (0xE6) is a read-only register."""
+        raise NotImplementedError("CSOFFSET is read only on Pure Photonics lasers.")
 
     def cleanjump(self):
         """Tells the laser to perform the clean jump.
@@ -198,8 +212,9 @@ class PPLaser(ITLA12):
 
     def set_cleanjump(self, freq_jump):
         """
-        Set the size of the jump in THz to the fourth decimal place.
-        XXX.XXXX
+        Set the clean jump target frequency in THz, to the fourth decimal place
+        (XXX.XXXX), i.e. the frequency `cleanjump` will jump to.
+        Writes the THz part to CJTHZ (0xEA) and the 0.1 GHz part to CJGHZ (0xEB).
         """
         freq_jump = str(round(freq_jump * 1e4))
         self._cjthz(int(freq_jump[0:3]))
@@ -227,13 +242,15 @@ class PPLaser(ITLA12):
         calibration_points = [fcf + grid * n * 1e-3 for n in range(n_jumppoints)]
 
         logger.info(
-            f"You are calibrating {n_jumppoints} clean jump setpoints",
-            f"at frequencies:\n{calibration_points}(THz).",
-            f"With power = {pwr}(dBm).",
+            "You are calibrating %d clean jump setpoints at frequencies:\n"
+            "%s (THz). With power = %s (dBm).",
+            n_jumppoints,
+            calibration_points,
+            pwr,
         )
         logger.info(
-            "Write these down in your lab notebook because",
-            "you cannot query the device for these values later.",
+            "Write these down in your lab notebook because "
+            "you cannot query the device for these values later."
         )
 
         if confirmation is None:
@@ -248,7 +265,7 @@ class PPLaser(ITLA12):
 
         elif confirmation.lower() == "n":
             logger.info(
-                f"You answered {confirmation!r}.", "Calibration will not be performed."
+                "You answered %r. Calibration will not be performed.", confirmation
             )
 
         else:
@@ -263,6 +280,7 @@ class PPLaser(ITLA12):
         while is_calibrating:
             response = self._cjcalibration()
 
-            response_bits = [bit for bit in f"{response:08}"].reverse()
-            is_calibrating = bool(response_bits[15])
-            sleep(1)
+            # bit 15 is set while the calibration is running
+            is_calibrating = bool(int.from_bytes(response, "big") & 0x8000)
+            if is_calibrating:
+                sleep(self.calibration_poll_time)
