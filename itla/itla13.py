@@ -48,7 +48,7 @@ class ITLA13(ITLABase):
     def __init__(
         self, serial_port, baudrate, timeout=0.5, register_files=None, sleep_time=0.1
     ):
-        """Initializes the ITLA12 object.
+        """Initializes the ITLA13 object.
 
         :param serial_port: The serial port to connect to.
         Can either be linux/mac type such as '/dev/ttyUSBX' or windows type 'comX'
@@ -64,7 +64,7 @@ class ITLA13(ITLABase):
         if register_files is None:
             register_files = []
 
-        register_files = ["registers_itla12.yaml", *register_files]
+        register_files = ["registers_itla.yaml", *register_files]
 
         self.sleep_time = sleep_time
 
