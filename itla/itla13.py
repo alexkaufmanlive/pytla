@@ -525,7 +525,7 @@ class ITLA13(ITLABase):
 
         """
         response = self._ctemp()
-        temp_100 = int.from_bytes(response, "big")
+        temp_100 = int.from_bytes(response, "big", signed=True)
 
         return temp_100 / 100
 
