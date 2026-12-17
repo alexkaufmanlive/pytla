@@ -827,8 +827,8 @@ class ITLA13(ITLABase):
         freq_fatal = int.from_bytes(response, "big") / 10
         # correcting for proper order of magnitude
         response2 = self._ffreqth2()
-        freq_fatal2 = int.from_bytes(response2, "big") / 100
-        # get frequency deviation in MHz and add to GHz value
+        freq_fatal2 = int.from_bytes(response2, "big") / 1000
+        # the second register holds the MHz part; convert to GHz and add
         return freq_fatal + freq_fatal2
 
     def get_warning_freq_thresh(self):
@@ -840,8 +840,8 @@ class ITLA13(ITLABase):
         freq_warn = int.from_bytes(response, "big") / 10
         # correcting for proper order of magnitude
         response2 = self._wfreqth2()
-        freq_warn2 = int.from_bytes(response2, "big") / 100
-        # get frequency deviation in MHz and add to GHz value
+        freq_warn2 = int.from_bytes(response2, "big") / 1000
+        # the second register holds the MHz part; convert to GHz and add
         return freq_warn + freq_warn2
 
     def get_fatal_therm_thresh(self):
