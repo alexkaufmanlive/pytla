@@ -3,6 +3,7 @@
 import pytest
 
 from itla.itla_errors import (
+    CommunicationError,
     CIEError,
     CIIError,
     CIPError,
@@ -90,14 +91,22 @@ class TestGetResponse:
         good = make_packet(0, 0x31, 0x1234)
         fake.raw_responses.append(bytes([good[0] ^ 0x10]) + good[1:])
         laser.send_command(0x31)
-        with pytest.raises(Exception, match="Communication error"):
+        with pytest.raises(CommunicationError, match="Communication error"):
             laser.get_response(0x31)
 
     def test_register_mismatch_raises(self, laser12):
         laser, fake = laser12
         fake.raw_responses.append(make_packet(0, 0x30, 0x0000))
         laser.send_command(0x31)
-        with pytest.raises(Exception, match="does not match"):
+        with pytest.raises(CommunicationError, match="does not match"):
+            laser.get_response(0x31)
+
+    @pytest.mark.parametrize("raw", [b"", b"\x00\x31"])
+    def test_missing_or_short_response(self, laser12, raw):
+        laser, fake = laser12
+        fake.raw_responses.append(raw)
+        laser.send_command(0x31)
+        with pytest.raises(CommunicationError, match="4 byte response"):
             laser.get_response(0x31)
 
     def test_execution_error_status(self, laser12):

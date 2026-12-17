@@ -10,6 +10,7 @@ from .itla_errors import (
     CIEError,
     CIIError,
     CIPError,
+    CommunicationError,
     CPException,
     EREError,
     EROError,
@@ -209,14 +210,15 @@ class ITLABase:
             self._device.close()
 
     def send_command(self, register, data=None, signed=False):
-        """Sends commands to a device.
-        This function takes the hexstring, turns it into a bytestring,
-        and writes it to the device.
-        This function should probably be hidden from the user.
+        """Build a 4 byte command packet and write it to the laser.
 
-        :param device: Should be a Serial object that you can write to.
-        :param hexstring: a hexstring to send to the device
-        :returns: nothing
+        Most users should call the register methods (e.g. ``_pwr()``) or the
+        high level methods instead, which also read the response.
+
+        :param register: register address (0-255).
+        :param data: 16 bit value to write, or None to read the register.
+        :param signed: encode ``data`` as a signed 16 bit integer.
+        :returns: None
         """
 
         write = data is not None
@@ -245,23 +247,37 @@ class ITLABase:
         self._device.write(command)
 
     def get_response(self, register):
-        """This function should read from self._device. This should be called
+        """Read and check the response to a command sent with `send_command`.
 
-        :param register:
-        :returns: ???
+        The checksum, status bits and echoed register are checked. Status
+        errors are raised as `ExecutionError` (XE) or `CPException`
+        (command pending); AEA responses are followed by reading the
+        extended address register with `read_aea`.
 
+        :param register: the register the command was sent to.
+        :returns: the 2 data bytes of the response, or the full AEA payload.
+        :raises CommunicationError: on a missing/short response, bad checksum
+            or register mismatch.
         """
         # read four bytes
         response = self._device.read(4)
 
         logger.debug(f"response: {response.hex()}")
 
+        if len(response) != 4:
+            raise CommunicationError(
+                f"Expected a 4 byte response from {self._port} but got "
+                f"{len(response)} byte(s) ({response.hex() or 'nothing'}) within "
+                f"{self._timeout} s. Check the port, baudrate and that the "
+                "laser is powered."
+            )
+
         # get the checksum and ... check it.
         checksum = int(response.hex()[0], 16)
         computed_checksum = compute_checksum(response.hex())
 
         if computed_checksum != checksum:
-            raise Exception(
+            raise CommunicationError(
                 f"Communication error expected {checksum} got " + f"{computed_checksum}"
             )
 
@@ -281,7 +297,7 @@ class ITLABase:
             return response
 
         if register != response[1]:
-            raise Exception(
+            raise CommunicationError(
                 "The returned register does not match "
                 + "the register sent to the device. "
                 + f"Got {response[1]} expected {register}."

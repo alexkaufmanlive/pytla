@@ -1,3 +1,10 @@
+class CommunicationError(Exception):
+    """Raised when a response from the laser is missing, truncated,
+    fails its checksum, or is for a different register than was sent."""
+
+    pass
+
+
 class StatusException(Exception):
     pass
 
