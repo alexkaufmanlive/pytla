@@ -199,6 +199,25 @@ class TestStatus:
         assert laser.get_temps() == [35.0, 25.12]
 
 
+    def test_identity_strings(self, any_laser):
+        laser, fake = any_laser
+        # odd length strings come back padded with an extra null byte
+        fake.aea[0x01] = b"CW ITLA\0"
+        fake.aea[0x02] = b"ACME\0"
+        fake.aea[0x03] = b"Model-X\0"
+        fake.aea[0x04] = b"SN0001\0"
+        fake.aea[0x05] = b"2024-01-31\0"
+        fake.aea[0x06] = b"FW 1.2.3\0"
+        fake.aea[0x07] = b"FW 1.0\0"
+        assert laser.get_device_type() == "CW ITLA"
+        assert laser.get_manufacturer() == "ACME"
+        assert laser.get_model() == "Model-X"
+        assert laser.get_serialnumber() == "SN0001"
+        assert laser.get_manufacturing_date() == "2024-01-31"
+        assert laser.get_firmware_release() == "FW 1.2.3"
+        assert laser.get_backwardscompatibility() == "FW 1.0"
+
+
 class TestDither:
     def test_enable_sine(self, any_laser):
         laser, fake = any_laser

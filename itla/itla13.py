@@ -196,7 +196,7 @@ class ITLA13(ITLABase):
         """
         response_bytes = self._devtyp()
 
-        return response_bytes.decode("utf-8")
+        return self._decode_string(response_bytes)
 
     def get_manufacturer(self):
         """
@@ -204,7 +204,7 @@ class ITLA13(ITLABase):
         """
         response_bytes = self._mfgr()
 
-        return response_bytes.decode("utf-8")
+        return self._decode_string(response_bytes)
 
     def get_model(self):
         """
@@ -212,7 +212,7 @@ class ITLA13(ITLABase):
         """
         response_bytes = self._model()
 
-        return response_bytes.decode("utf-8")
+        return self._decode_string(response_bytes)
 
     def get_serialnumber(self):
         """
@@ -220,13 +220,13 @@ class ITLA13(ITLABase):
         """
         response_bytes = self._serno()
 
-        return response_bytes.decode("utf-8")
+        return self._decode_string(response_bytes)
 
     def get_manufacturing_date(self):
         """returns the manufacturing date"""
         response_bytes = self._mfgdate()
 
-        return response_bytes.decode("utf-8")
+        return self._decode_string(response_bytes)
 
     def get_firmware_release(self):
         """
@@ -234,16 +234,16 @@ class ITLA13(ITLABase):
         """
         response_bytes = self._release()
 
-        return response_bytes.decode("utf-8")
+        return self._decode_string(response_bytes)
 
     def get_backwardscompatibility(self):
         """
         returns a manufacturer specific firmware backwards compatibility
-        as a null terminated string
+        as a string
         """
         response_bytes = self._relback()
 
-        return response_bytes.decode("utf-8")
+        return self._decode_string(response_bytes)
 
     def read_aea(self):
         """

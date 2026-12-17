@@ -305,6 +305,15 @@ class ITLABase:
 
         return response[2:]
 
+    @staticmethod
+    def _decode_string(response_bytes):
+        """Decode a null terminated string returned through AEA.
+
+        Everything from the first null byte on (terminator and padding)
+        is dropped.
+        """
+        return response_bytes.split(b"\0", 1)[0].decode("utf-8", errors="replace")
+
     def upgrade_firmware(self, firmware_file):
         """This function should update the firmware for the laser."""
 

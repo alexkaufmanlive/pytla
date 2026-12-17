@@ -221,7 +221,7 @@ class ITLA12(ITLABase):
         """
         response_bytes = self._devtyp()
 
-        return response_bytes.decode("utf-8")
+        return self._decode_string(response_bytes)
 
     def get_manufacturer(self):
         """returns a string containing the manufacturer's name.
@@ -233,7 +233,7 @@ class ITLA12(ITLABase):
         """
         response_bytes = self._mfgr()
 
-        return response_bytes.decode("utf-8")
+        return self._decode_string(response_bytes)
 
     def get_model(self):
         """returns the model as a string
@@ -247,7 +247,7 @@ class ITLA12(ITLABase):
         """
         response_bytes = self._model()
 
-        return response_bytes.decode("utf-8")
+        return self._decode_string(response_bytes)
 
     def get_serialnumber(self):
         """returns the serial number
@@ -260,7 +260,7 @@ class ITLA12(ITLABase):
         """
         response_bytes = self._serno()
 
-        return response_bytes.decode("utf-8")
+        return self._decode_string(response_bytes)
 
     def get_manufacturing_date(self):
         """returns the manufacturing date
@@ -273,7 +273,7 @@ class ITLA12(ITLABase):
         """
         response_bytes = self._mfgdate()
 
-        return response_bytes.decode("utf-8")
+        return self._decode_string(response_bytes)
 
     def get_firmware_release(self):
         """returns a manufacturer specific firmware release
@@ -288,11 +288,11 @@ class ITLA12(ITLABase):
         """
         response_bytes = self._release()
 
-        return response_bytes.decode("utf-8")
+        return self._decode_string(response_bytes)
 
     def get_backwardscompatibility(self):
         """returns a manufacturer specific firmware backwards compatibility
-        as a null terminated string
+        as a string
 
         RelBack returns the release backwards compatibility string of the module indirectly through
         the AEA mechanism. The null terminated string containing the earliest release string which
@@ -304,7 +304,7 @@ class ITLA12(ITLABase):
         """
         response_bytes = self._relback()
 
-        return response_bytes.decode("utf-8")
+        return self._decode_string(response_bytes)
 
     def get_general_module_configuration(self):
         """returns the power on/reset module configuration

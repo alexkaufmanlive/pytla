@@ -126,7 +126,7 @@ class TestGetResponse:
     def test_aea_string_is_read_in_full(self, laser12):
         laser, fake = laser12
         fake.aea[0x02] = b"ACME Lasers\0"
-        assert laser.get_manufacturer() == "ACME Lasers\0"
+        assert laser.get_manufacturer() == "ACME Lasers"
         # the AEA-EAR register was polled until the module reported ERE
         assert sum(1 for _, reg, _ in fake.log if reg == 0x0B) == 7
 
