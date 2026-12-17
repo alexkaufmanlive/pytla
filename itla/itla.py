@@ -315,7 +315,13 @@ class ITLABase:
         return response_bytes.split(b"\0", 1)[0].decode("utf-8", errors="replace")
 
     def upgrade_firmware(self, firmware_file):
-        """This function should update the firmware for the laser."""
+        """Not implemented: firmware upgrade over the serial link.
+
+        The intended sequence is outlined in the comments below. Firmware
+        upgrades are vendor specific in practice; use the vendor's tool.
+
+        :raises NotImplementedError: always.
+        """
 
         # STEPS:
         # 1) release
@@ -324,7 +330,7 @@ class ITLABase:
         # 4) send dlconfig signal
         # 5) ????
         # 6) profit
-        raise Warning("this is not implemented yet.")
+        raise NotImplementedError("Firmware upgrade is not implemented yet.")
 
 
 class ITLA:

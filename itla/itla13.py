@@ -123,18 +123,28 @@ class ITLA13(ITLABase):
         self._resena(0)
 
     def hard_reset(self):
-        """TODO describe function
+        """initiate module reset
 
-        :returns:
+        The hardware reset is typically traffic interrupting since it will reset
+        control loops as well. The host can poll the communication's interface
+        waiting for a response packet indicating that the interface is ready to
+        communicate. This bit is self clearing.
 
+        See 9.6.3 Reset/Enable (ResEna 0x32) [RW]
+
+        :returns: None
         """
         self._resena(Resena.MR)
 
     def soft_reset(self):
-        """TODO describe function
+        """initiate soft reset
 
-        :returns:
+        The soft reset resets the communication's interface and is traffic
+        non-interrupting. Extended address registers are reset.
 
+        See 9.6.3 Reset/Enable (ResEna 0x32) [RW]
+
+        :returns: None
         """
         self._resena(Resena.SR)
 
@@ -245,6 +255,54 @@ class ITLA13(ITLABase):
 
         return self._decode_string(response_bytes)
 
+    def get_general_module_configuration(self):
+        """returns the raw GenCfg register value (16 bit integer)
+
+        GenCfg defines the general module configuration for the generic tunable device. For the
+        tunable laser, the register is used to save the power on/reset module configuration
+        defaults.
+
+        The bits are returned undecoded; see the MSA section below for their meaning.
+
+        See 9.4.9 General Module Configuration (GenCfg 0x08) [RW]
+        """
+        return int.from_bytes(self._gencfg(), "big")
+
+    def set_general_module_configuration(self, value):
+        """writes a raw 16 bit value to the GenCfg register
+
+        GenCfg defines the general module configuration for the generic tunable device. For the
+        tunable laser, the register is used to save the power on/reset module configuration
+        defaults.
+
+        See 9.4.9 General Module Configuration (GenCfg 0x08) [RW]
+
+        :param value: 16 bit register value
+        """
+        self._gencfg(value)
+
+    def get_iocap(self):
+        """returns the raw IOCap register value (16 bit integer)
+
+        The IOCap register returns or sets the I/O interface capabilities,
+        including the serial baud rate.
+
+        See 9.4.10 IO Capabilities (IOCap 0x0D) [RW]
+        """
+        return int.from_bytes(self._iocap(), "big")
+
+    def set_iocap(self, value):
+        """writes a raw 16 bit value to the IOCap register
+
+        **Caution:** this can change the module's baud rate. After a baud
+        rate change you must disconnect and reconnect at the new rate.
+
+        See 9.4.10 IO Capabilities (IOCap 0x0D) [RW]
+
+        :param value: 16 bit register value
+        """
+        self._iocap(value)
+
     def read_aea(self):
         """
         reads the AEA register data until an execution error is thrown.
@@ -266,6 +324,38 @@ class ITLA13(ITLABase):
                 raise nop_e
 
         return aea_response
+
+    def get_download_configuration(self):
+        """returns the raw DLConfig register value (16 bit integer)
+
+        The DLConfig register configures a host to module download of code or data for
+        reconfiguration purposes or configures a module to host upload of code or data to the host.
+        A file transfer may occur at several locations such as vendor factory, customer site (on the
+        bench), customer system (circuit down), or potentially a customer system (live circuit)
+
+        See 9.4.13 Download Configuration (DLConfig 0x14) [RW]
+        """
+        return int.from_bytes(self._dlconfig(), "big")
+
+    def set_download_configuration(self, value):
+        """writes a raw 16 bit value to the DLConfig register
+
+        Used as part of a firmware download; see the MSA for the sequence.
+
+        See 9.4.13 Download Configuration (DLConfig 0x14) [RW]
+
+        :param value: 16 bit register value
+        """
+        self._dlconfig(value)
+
+    def get_download_status(self):
+        """returns the raw DLStatus register value (16 bit integer)
+
+        DLStatus provides information about the status or viability of a code segment.
+
+        See 9.4.14 Download Status (DLStatus 0x15) [R]
+        """
+        return int.from_bytes(self._dlstatus(), "big")
 
     def wait(self, timeout=None):
         """Wait until pending operations are complete.
@@ -297,11 +387,15 @@ class ITLA13(ITLABase):
                 sleep(self.sleep_time)
 
     def wait_until_enabled(self):
+        """Block until `is_enabled` reports the laser output as enabled,
+        polling every ``self.sleep_time`` seconds."""
         while self.is_disabled():
             if self.sleep_time is not None:
                 sleep(self.sleep_time)
 
     def wait_until_disabled(self):
+        """Block until `is_disabled` reports the laser output as disabled,
+        polling every ``self.sleep_time`` seconds."""
         while self.is_enabled():
             if self.sleep_time is not None:
                 sleep(self.sleep_time)
@@ -494,8 +588,9 @@ class ITLA13(ITLABase):
 
     def dither_disable(self):
         """disables digital dither"""
-        # TODO: This should preserve the waveform setting if possible
-        self._dithere(0)
+        # clear only the dither enable bit (bit 1) so the waveform is kept
+        dithere = int.from_bytes(self._dithere(), "big")
+        self._dithere(dithere & ~0x0002)
 
     def set_dither_rate(self, rate):
         """

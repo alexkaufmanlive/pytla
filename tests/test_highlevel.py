@@ -235,6 +235,39 @@ class TestDither:
         laser.dither_disable()
         assert fake.registers[DITHERE] == 0
 
+    def test_disable_keeps_waveform(self, any_laser):
+        laser, fake = any_laser
+        laser.dither_enable(Waveform.TRI)
+        laser.dither_disable()
+        assert fake.registers[DITHERE] == 0x10
+
+
+@pytest.mark.parametrize(
+    "getter, setter, register",
+    [
+        ("get_general_module_configuration", "set_general_module_configuration", 0x08),
+        ("get_iocap", "set_iocap", 0x0D),
+        ("get_download_configuration", "set_download_configuration", 0x14),
+    ],
+)
+def test_raw_configuration_registers(any_laser, getter, setter, register):
+    laser, fake = any_laser
+    getattr(laser, setter)(0x1234)
+    assert fake.registers[register] == 0x1234
+    assert getattr(laser, getter)() == 0x1234
+
+
+def test_download_status(any_laser):
+    laser, fake = any_laser
+    fake.registers[0x15] = 0x0042
+    assert laser.get_download_status() == 0x0042
+
+
+def test_upgrade_firmware_not_implemented(any_laser):
+    laser, _ = any_laser
+    with pytest.raises(NotImplementedError):
+        laser.upgrade_firmware("fw.bin")
+
     def test_rate_amplitude_frequency(self, any_laser):
         laser, fake = any_laser
         laser.set_dither_rate(10)
